@@ -225,3 +225,18 @@
 
   window.AURELIS = { addToCart: addToCart, getCart: getCart, cartTotal: cartTotal, money: money };
 })();
+
+/* Support chat: pulls in the assistant widget (assets/js/support-chat.js).
+   The widget talks to a serverless function, so no key ships with the site. */
+(function () {
+  function loadChat() {
+    if (document.getElementById("aurelis-support-chat-src")) return;
+    var s = document.createElement("script");
+    s.id = "aurelis-support-chat-src";
+    s.src = "assets/js/support-chat.js";
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", loadChat);
+  else loadChat();
+})();
