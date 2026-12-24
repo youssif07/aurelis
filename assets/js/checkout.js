@@ -49,14 +49,14 @@ window.AURELIS_CHECKOUT = (function () {
   "use strict";
 
   var CONFIG = {
-    provider: null,          // "paypal" | "lemonsqueezy" | "paddle" | "serverless"
+    provider: "paypal",      // "paypal" | "lemonsqueezy" | "paddle" | "serverless"
     openForOrders: false,    // flip to true only after a provider is live and tested
     currency: "USD",
     endpoint: "",            // serverless function URL, if that route is chosen
 
     paypal: {
       merchantId: "LT3XYLX8RVYXL",  // receiving PayPal account (public identifier)
-      clientId: "",                 // <-- paste the PayPal app client ID here (route B)
+      clientId: "BAAm7LE-N0zQtdXxrOzpu6KuFB4HoIK7uw9ZEwoLchf-1gNqVA4qrdMZHB7jfRG4X1uz3L4XxSx9iL4pgo",  // Aurelis Store app (live)
       hostedButtonId: "",           // <-- or paste a hosted button id here (route A)
       sandbox: false                // true while testing with sandbox credentials
     }
