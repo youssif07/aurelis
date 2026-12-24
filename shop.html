@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The catalog — Aurelis</title>
+<meta name="description" content="Fifteen pieces: watches, audio, projectors, leather and jewellery. Free worldwide shipping.">
+<meta name="theme-color" content="#fbf9f6">
+<link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap header-inner">
+    <a class="logo" href="index.html">Aurel<span>is</span></a>
+    <nav class="main">
+      <a href="shop.html?c=tech">Tech</a>
+      <a href="shop.html?c=atelier">Atelier</a>
+      <a href="shop.html" aria-current="page">All products</a>
+      <a href="policies.html">Shipping &amp; returns</a>
+    </nav>
+    <button class="cart-btn" data-open-cart>Bag <span class="cart-count" data-cart-count style="display:none">0</span></button>
+  </div>
+</header>
+
+<main>
+  <section style="padding-bottom:0">
+    <div class="wrap">
+      <div class="eyebrow">The catalog</div>
+      <h1 style="max-width:16ch">Everything we keep in stock.</h1>
+      <p class="muted" style="max-width:56ch">Fifteen pieces across two rooms. Prices include free tracked shipping to the US, the EU and most of the world.</p>
+      <div class="filters" style="margin-top:26px">
+        <a href="shop.html" data-cat="">All</a>
+        <a href="shop.html?c=tech" data-cat="tech">Tech</a>
+        <a href="shop.html?c=atelier" data-cat="atelier">The Atelier</a>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:26px">
+    <div class="wrap">
+      <div class="grid" data-shop></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="logo" style="font-size:1.1rem;margin-bottom:10px">Aurel<span>is</span></div>
+        <p class="muted" style="font-size:.86rem;max-width:30ch">Considered tech and quiet luxury, shipped worldwide.</p>
+      </div>
+      <div>
+        <h4>Shop</h4>
+        <a href="shop.html?c=tech">Tech</a>
+        <a href="shop.html?c=atelier">The Atelier</a>
+        <a href="shop.html">All products</a>
+      </div>
+      <div>
+        <h4>Help</h4>
+        <a href="policies.html#shipping">Shipping</a>
+        <a href="policies.html#returns">Returns</a>
+        <a href="policies.html#contact">Contact</a>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <a href="policies.html#terms">Terms</a>
+        <a href="policies.html#privacy">Privacy</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© <span id="year">2026</span> Aurelis. All rights reserved.</span>
+      <span>Prices in USD. Duties may apply outside the US.</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/checkout.js"></script>
+<script src="assets/js/app.js"></script>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body>
+</html>
