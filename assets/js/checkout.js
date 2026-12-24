@@ -50,7 +50,7 @@ window.AURELIS_CHECKOUT = (function () {
 
   var CONFIG = {
     provider: "paypal",      // "paypal" | "lemonsqueezy" | "paddle" | "serverless"
-    openForOrders: false,    // flip to true only after a provider is live and tested
+    openForOrders: true,     // live: PayPal buttons are shown and orders can be placed
     currency: "USD",
     endpoint: "",            // serverless function URL, if that route is chosen
 
