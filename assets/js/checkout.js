@@ -6,45 +6,63 @@
    `start()`. Until a provider is configured, the button tells the shopper
    that checkout is not open yet and logs the order to the console.
 
-   To go live, replace the body of `start()` with a call to the provider you
-   settle on, and set `provider` below. The three routes that fit a static
-   site with no server of our own:
+   ---------------------------------------------------------------------------
+   PAYPAL (the route being set up now)
+   ---------------------------------------------------------------------------
+   The receiving account is identified by the merchant ID below. Everything
+   PayPal-specific lives in `CONFIG.paypal` and nowhere else.
 
-   1. Hosted checkout link (fastest, works today)
-      Provider: Lemon Squeezy or Paddle (merchant of record), or Stripe
-      Payment Links if the account is available.
-      - Create the products in the provider dashboard.
-      - Build a checkout URL per item, or use their cart API:
-          var res = await fetch("https://api.lemonsqueezy.com/v1/checkouts", {...})
-      - Redirect: window.location.href = checkoutUrl;
-      Note: a hosted checkout needs the buyer to enter a shipping address in
-      the provider's form; enable shipping collection there.
+   Two ways to take the money, both work on a static site with no server:
 
-   2. Payment link per product + manual fulfilment
-      Provider: PayPal Business / Payoneer checkout / any provider that gives
-      a static payment URL.
-      - Store each product's payment URL in data.js as `payUrl`.
-      - start(): redirect to the matching URL with the item's price.
+   A. HOSTED BUTTON (no code beyond this file)
+      In the PayPal dashboard: Tools > PayPal buttons > Create button.
+      Copy the generated `hosted_button_id` (looks like "ABC123XYZ") into
+      CONFIG.paypal.hostedButtonId below. Each product needs its own button
+      (or one button per price point) because the amount is fixed inside the
+      button. Then set CONFIG.provider = "paypal" and openForOrders = true.
+      start() sends the shopper to PayPal's hosted checkout page.
 
-   3. A tiny serverless function (Vercel/Cloudflare Worker) holding the
-      provider secret, creating a Checkout Session server-side.
-      - Set ENDPOINT to that function's URL and POST { items: [...] }.
-      - Never put a secret key in this file: it is public on GitHub Pages.
+   B. PAYPAL JS SDK (one button set, amount set in the browser)
+      Put the app's public client ID into CONFIG.paypal.clientId. The SDK
+      script is loaded from paypal.com with that client ID — nothing secret
+      ships in this file, because a client ID is public by design.
+      start() then renders the PayPal buttons and creates the order in the
+      browser with the bag total. Good enough for a single-currency store
+      with a flat free-shipping policy; add a serverless function later if
+      you want the amount calculated server-side.
 
-   Whatever you choose, keep the provider's fees in mind (typically 2.9%+$0.30
-   for a card processor, 5%+$0.50 for a merchant of record) and add the
-   provider's tax handling before taking real orders.
+   The merchant ID is not used by the SDK itself (it uses the client ID), but
+   it is the identifier of the receiving account, so it is kept here for
+   reference and for any provider that asks for it.
+
+   ---------------------------------------------------------------------------
+   OTHER ROUTES (kept for reference)
+   ---------------------------------------------------------------------------
+   - Merchant of record (Lemon Squeezy, Paddle): hosted checkout, they handle
+     tax; create products in their dashboard and redirect to a checkout URL.
+   - A tiny serverless function (Vercel/Cloudflare Worker) holding a secret
+     key, creating a Checkout Session server-side: set CONFIG.endpoint.
+   - Never put a secret key in this file: it is public on GitHub Pages.
    ========================================================================== */
 
 window.AURELIS_CHECKOUT = (function () {
   "use strict";
 
   var CONFIG = {
-    provider: null,        // e.g. "lemonsqueezy" | "paddle" | "paypal" | "stripe-link"
-    endpoint: "",          // serverless function URL, if using option 3
+    provider: null,          // "paypal" | "lemonsqueezy" | "paddle" | "serverless"
+    openForOrders: false,    // flip to true only after a provider is live and tested
     currency: "USD",
-    openForOrders: false   // flip to true only after a provider is live and tested
+    endpoint: "",            // serverless function URL, if that route is chosen
+
+    paypal: {
+      merchantId: "LT3XYLX8RVYXL",  // receiving PayPal account (public identifier)
+      clientId: "",                 // <-- paste the PayPal app client ID here (route B)
+      hostedButtonId: "",           // <-- or paste a hosted button id here (route A)
+      sandbox: false                // true while testing with sandbox credentials
+    }
   };
+
+  var SDK_LOADED = false;
 
   function toast(msg) {
     var t = document.getElementById("toast");
@@ -60,6 +78,56 @@ window.AURELIS_CHECKOUT = (function () {
     t._timer = setTimeout(function () { t.classList.remove("show"); }, 4200);
   }
 
+  function paypalHostedUrl() {
+    if (!CONFIG.paypal.hostedButtonId) return null;
+    var host = CONFIG.paypal.sandbox ? "https://www.sandbox.paypal.com" : "https://www.paypal.com";
+    return host + "/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=" +
+      encodeURIComponent(CONFIG.paypal.hostedButtonId);
+  }
+
+  function loadPayPalSdk() {
+    return new Promise(function (resolve, reject) {
+      if (SDK_LOADED || window.paypal) return resolve(window.paypal);
+      if (!CONFIG.paypal.clientId) return reject(new Error("missing client id"));
+      var s = document.createElement("script");
+      s.src = "https://www.paypal.com/sdk/js?client-id=" +
+        encodeURIComponent(CONFIG.paypal.clientId) +
+        "&currency=" + encodeURIComponent(CONFIG.currency) +
+        (CONFIG.paypal.sandbox ? "&buyer-country=US" : "");
+      s.onload = function () { SDK_LOADED = true; resolve(window.paypal); };
+      s.onerror = function () { reject(new Error("paypal sdk failed to load")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* Renders the PayPal buttons into a container. Called by start() when the
+     JS SDK route is configured, and safe to call with an empty bag. */
+  function mountPayPal(container, order) {
+    return loadPayPalSdk().then(function (paypal) {
+      container.innerHTML = "";
+      return paypal.Buttons({
+        style: { layout: "vertical", shape: "rect", color: "gold", label: "paypal" },
+        createOrder: function (data, actions) {
+          return actions.order.create({
+            purchase_units: [{
+              amount: { value: Number(order.total).toFixed(2), currency_code: CONFIG.currency },
+              description: "Aurelis order"
+            }]
+          });
+        },
+        onApprove: function (data, actions) {
+          return actions.order.capture().then(function () {
+            toast("Payment received. A confirmation email follows.");
+            try { localStorage.removeItem("aurelis.cart.v1"); } catch (e) {}
+          });
+        },
+        onError: function () {
+          toast("PayPal could not start the payment. Nothing has been charged.");
+        }
+      }).render(container);
+    });
+  }
+
   function start(order) {
     if (!CONFIG.openForOrders || !CONFIG.provider) {
       // ---- Not wired yet -------------------------------------------------
@@ -70,7 +138,27 @@ window.AURELIS_CHECKOUT = (function () {
       return;
     }
 
-    // ---- Wire the provider here -----------------------------------------
+    if (CONFIG.provider === "paypal") {
+      var hosted = paypalHostedUrl();
+      if (hosted) { window.location.href = hosted; return; }
+      if (CONFIG.paypal.clientId) {
+        var host = document.getElementById("paypal-buttons");
+        if (!host) {
+          host = document.createElement("div");
+          host.id = "paypal-buttons";
+          var foot = document.getElementById("cart-foot");
+          (foot || document.body).appendChild(host);
+        }
+        mountPayPal(host, order).catch(function () {
+          toast("PayPal is not available right now. Nothing has been charged.");
+        });
+        return;
+      }
+      toast("PayPal is being connected. Nothing has been charged.");
+      return;
+    }
+
+    // ---- Other providers ------------------------------------------------
     // Example (serverless):
     //   fetch(CONFIG.endpoint, { method: "POST",
     //     headers: { "Content-Type": "application/json" },
@@ -79,5 +167,5 @@ window.AURELIS_CHECKOUT = (function () {
     toast("Checkout is being connected.");
   }
 
-  return { start: start, config: CONFIG, toast: toast };
+  return { start: start, config: CONFIG, toast: toast, mountPayPal: mountPayPal };
 })();
