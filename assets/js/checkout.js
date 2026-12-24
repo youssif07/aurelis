@@ -108,16 +108,49 @@ window.AURELIS_CHECKOUT = (function () {
       return paypal.Buttons({
         style: { layout: "vertical", shape: "rect", color: "gold", label: "paypal" },
         createOrder: function (data, actions) {
+          // Line items + the buyer's address travel with the order, so the
+          // payment that lands in PayPal says what was bought and where it
+          // ships. No server needed for either.
+          var catalog = window.PRODUCTS || [];
+          var lines = (order && order.items) || [];
+          var items = [];
+          for (var i = 0; i < lines.length; i++) {
+            var p = null;
+            for (var j = 0; j < catalog.length; j++) {
+              if (catalog[j].id === lines[i].id) p = catalog[j];
+            }
+            if (!p) continue;
+            items.push({
+              name: p.name.slice(0, 127),
+              quantity: String(lines[i].qty || 1),
+              unit_amount: { value: Number(p.price).toFixed(2), currency_code: CONFIG.currency }
+            });
+          }
+          var unit = {
+            description: "Aurelis order",
+            amount: { value: Number(order.total).toFixed(2), currency_code: CONFIG.currency }
+          };
+          if (items.length) {
+            var itemTotal = 0;
+            for (var k = 0; k < items.length; k++) {
+              itemTotal += Number(items[k].unit_amount.value) * Number(items[k].quantity);
+            }
+            unit.items = items;
+            unit.amount.breakdown = {
+              item_total: { value: itemTotal.toFixed(2), currency_code: CONFIG.currency }
+            };
+          }
           return actions.order.create({
-            purchase_units: [{
-              amount: { value: Number(order.total).toFixed(2), currency_code: CONFIG.currency },
-              description: "Aurelis order"
-            }]
+            purchase_units: [unit],
+            application_context: {
+              shipping_preference: "GET_FROM_FILE",
+              user_action: "PAY_NOW"
+            }
           });
         },
         onApprove: function (data, actions) {
           return actions.order.capture().then(function () {
-            toast("Payment received. A confirmation email follows.");
+            toast("Payment received. PayPal is emailing your receipt now.");
             try { localStorage.removeItem("aurelis.cart.v1"); } catch (e) {}
           });
         },
